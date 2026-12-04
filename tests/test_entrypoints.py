@@ -149,7 +149,11 @@ class EntryPoints(unittest.TestCase):
         self.demo()
         # cmd.exe needs an outer quote pair around a quoted batch path with spaces.
         command = f'cmd.exe /d /s /c ""{ROOT / "Start Missing Piece.cmd"}" --case "{self.folder}" --smoke-test"'
-        p = subprocess.run(command, capture_output=True, text=True, cwd=ROOT, timeout=30)
+        env = dict(os.environ)
+        # A downloaded source package has no machine-local interpreter override.
+        # Supply the test interpreter through this subprocess's PATH only.
+        env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", "")
+        p = subprocess.run(command, capture_output=True, text=True, cwd=ROOT, env=env, timeout=30)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertFalse(json.loads(p.stdout)["windows_mapped"])
 
