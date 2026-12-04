@@ -29,7 +29,8 @@ def build():
     archive = DIST / f"MissingPiece-{version()}-windows-x64.zip"
     if archive.exists():
         raise ValueError("Archive exists; preserve it and use a clean build location")
-    subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--distpath", "build/frozen", "--workpath", "build/pyinstaller", "packaging/MissingPiece.spec"], cwd=ROOT, check=True)
+    build_env = dict(os.environ, PYINSTALLER_CONFIG_DIR=str(ROOT / "build" / "pyinstaller-cache"))
+    subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--distpath", "build/frozen", "--workpath", "build/pyinstaller", "packaging/MissingPiece.spec"], cwd=ROOT, env=build_env, check=True)
     bundle = ROOT / "build/frozen/MissingPiece"
     for name in ("README.md", "LICENSE", "CHANGELOG.md"):
         shutil.copyfile(ROOT / name, bundle / name)
