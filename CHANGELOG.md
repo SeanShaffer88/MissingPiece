@@ -2,6 +2,8 @@
 
 ## 0.1.0 — December 3, 2026
 
+- Added a Windows release workflow with a Python 3.11/3.14 test matrix, source ZIPs, per-file manifests, SHA-256 checksums, tests from extracted packages, and download verification before publication.
+
 - Added a runnable native Windows app and a deterministic JSON command line interface, using the Python already installed.
 - Added local case folders, copied attachments, file references, and notes that do not read or store the referenced evidence.
 - Added exact byte duplicate detection so the same evidence is not counted twice.

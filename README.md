@@ -10,6 +10,8 @@ Requirements: **Python 3.11 or newer with Tcl/Tk**, included in the standard Win
 
 Clone this repository or download and extract its ZIP:
 
+For a versioned package with SHA-256 checksums, use the [latest release](https://github.com/SeanShaffer88/MissingPiece/releases/latest). Release packages contain Python source and still require Python/Tk.
+
 ```powershell
 git clone https://github.com/SeanShaffer88/MissingPiece.git
 cd MissingPiece
@@ -104,3 +106,11 @@ See `VERIFICATION.md` for this delivery's results and limits.
 `missingpiece/core.py` contains persistence, validation, contradiction checks, and ranking. `missingpiece/gui.py` provides the native interface; `missingpiece/__main__.py` exposes the GUI and JSON CLI. `missingpiece/demo.py` creates the fictional example through public case operations. Tests live in `tests/test_entrypoints.py`.
 
 See the [plain-English changelog](CHANGELOG.md). Licensed under the [MIT License](LICENSE).
+
+## Release workflow
+
+`.github/workflows/release.yml` tests Windows on Python 3.11 and 3.14 for pushes to main, pull requests, tags, and manual runs. After tests pass it builds a source ZIP, checks its manifest and hashes, then runs the tests from the extracted archive. Every run retains the ZIP and SHA-256 checksum as an Actions artifact. Only a pushed version tag publishes a GitHub release; manual runs validate without publishing.
+
+For maintainers: update `missingpiece/__init__.py`, the changelog and `docs/releases/vX.Y.Z.md`; commit and push main; wait for checks; then push an annotated `vX.Y.Z` tag at that commit. A tag/version mismatch fails. The workflow creates a draft with assets, downloads and compares them, and only then publishes it. Existing releases are never overwritten by a rerun; inspect and reconcile a failed draft before taking further action.
+
+To build locally from a clean commit: `python scripts/release.py build`. Verify the resulting ZIP with `python scripts/release.py verify dist/MissingPiece-0.1.0-windows-source.zip` (use the current version's filename). `dist` is ignored; use a fresh disposable checkout for a repeat build. Packaging uses an explicit source/docs/test inventory and excludes case folders and local interpreter overrides.
