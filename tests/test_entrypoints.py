@@ -152,7 +152,8 @@ class EntryPoints(unittest.TestCase):
         env = dict(os.environ)
         # A downloaded source package has no machine-local interpreter override.
         # Supply the test interpreter through this subprocess's PATH only.
-        env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", "")
+        # cmd.exe ignores inherited PATH values exceeding its length limit.
+        env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + str(Path(os.environ["SystemRoot"]) / "System32")
         p = subprocess.run(command, capture_output=True, text=True, cwd=ROOT, env=env, timeout=30)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertFalse(json.loads(p.stdout)["windows_mapped"])
