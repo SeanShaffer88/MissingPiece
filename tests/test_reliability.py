@@ -85,7 +85,7 @@ class Reliability(unittest.TestCase):
 
     def test_recover_previous_from_corrupted_case_without_changing_original(self):
         self.demo()
-        expected = json.loads((self.folder / "case.previous.json").read_text())
+        expected = json.loads((self.folder / "case.previous.json").read_text(encoding="utf-8"))
         (self.folder / "case.json").write_text("broken")
         (self.folder / ".missingpiece.lock").write_text("Simulated crashed writer")
         dest = Path(self.temp.name) / "recovered"
