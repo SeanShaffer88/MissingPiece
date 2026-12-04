@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+cases/
+tests/missingpiece-*/
+python-path.txt
+demo-report.json
+test-results.txt
+examples/fictional-school-dance/case*.json
+examples/fictional-school-dance/attachments/
+examples/fictional-school-dance/.missingpiece.lock
