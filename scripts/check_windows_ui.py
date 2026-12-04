@@ -85,6 +85,7 @@ def worker(output):
             root.update()
             assert app.detail.winfo_height() > 30
             assert app.status.winfo_ismapped()
+            assert app.detail_scroll.winfo_ismapped()
             capture(root, output / f"compact-{scaling:.2f}.png")
             form = app.add_hypothesis(hidden=True)
             form.deiconify()

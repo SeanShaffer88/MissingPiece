@@ -32,10 +32,15 @@ class EvidencePicker(ttk.Frame):
     def __init__(self, parent, evidence, initial=""):
         super().__init__(parent)
         self.ids = [e["id"] for e in evidence]
-        self.list = tk.Listbox(self, selectmode="multiple", exportselection=False, height=min(5, max(2, len(evidence))), width=55)
+        box = ttk.Frame(self)
+        box.pack(fill="x")
+        self.list = tk.Listbox(box, selectmode="multiple", exportselection=False, height=min(5, max(2, len(evidence))), width=55)
+        scroll = ttk.Scrollbar(box, command=self.list.yview)
+        self.list.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
         for e in evidence:
             self.list.insert("end", f"{e['title']} ({e['id']})")
-        self.list.pack(fill="x")
+        self.list.pack(side="left", fill="x", expand=True)
         ttk.Label(self, text="Select evidence titles; Space toggles the focused row." if evidence else "Add evidence before confirming claims or suggesting clues.").pack(anchor="w")
         self.list.bind("<space>", self.toggle)
         self.set(initial)

@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import tkinter as tk
+from tkinter import font as tkfont
 from tkinter import ttk, filedialog, messagebox
 from .core import Case, CaseError
 from .widgets import EvidencePicker, Predictions, WrapBar
@@ -157,11 +158,16 @@ class App(ttk.Frame):
             tree = ttk.Treeview(area, columns=[s[0] for s in specs], show="headings", selectmode="browse")
             for label, width in specs:
                 tree.heading(label, text=label.capitalize())
-                tree.column(label, width=width, minwidth=55)
+                minimum = tkfont.Font(root, font=("Segoe UI", 10, "bold")).measure(label.capitalize()) + 24
+                if label == "id":
+                    minimum = max(minimum, tkfont.Font(root, font=("Segoe UI", 10)).measure("E0001") + 24)
+                tree.column(label, width=max(width, minimum), minwidth=minimum, stretch=label not in ("id", "assessment", "state", "storage"))
             scroll = ttk.Scrollbar(area, orient="vertical", command=tree.yview)
-            tree.configure(yscrollcommand=scroll.set)
-            tree.pack(side="left", fill="both", expand=True)
+            horizontal = ttk.Scrollbar(area, orient="horizontal", command=tree.xview)
+            tree.configure(yscrollcommand=scroll.set, xscrollcommand=horizontal.set)
             scroll.pack(side="right", fill="y")
+            horizontal.pack(side="bottom", fill="x")
+            tree.pack(side="left", fill="both", expand=True)
             tree.bind("<<TreeviewSelect>>", lambda event, n=name: self.details(n))
             self.trees[name] = tree
         detail_frame = ttk.Frame(self.content)
@@ -169,8 +175,9 @@ class App(ttk.Frame):
         self.detail = tk.Text(detail_frame, height=9, wrap="word", font=("Segoe UI", 10), padx=12, pady=10, relief="flat")
         detail_scroll = ttk.Scrollbar(detail_frame, orient="vertical", command=self.detail.yview)
         self.detail.configure(yscrollcommand=detail_scroll.set)
-        self.detail.pack(side="left", fill="both", expand=True)
         detail_scroll.pack(side="right", fill="y")
+        self.detail.pack(side="left", fill="both", expand=True)
+        self.detail_scroll = detail_scroll
         self.write(self.detail, "Choose a row to see its source, uncertainty, or ranking explanation. Confirmed means you assessed the claim; the app does not independently verify it.")
         self.status = ttk.Label(self, text="Offline • No accounts • No automatic searching or outreach")
         self.status.pack(side="bottom", anchor="w", pady=(10, 0))
@@ -319,8 +326,8 @@ class App(ttk.Frame):
         text = tk.Text(window, wrap="word", padx=15, pady=15)
         scroll = ttk.Scrollbar(window, command=text.yview)
         text.configure(yscrollcommand=scroll.set)
-        text.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
+        text.pack(side="left", fill="both", expand=True)
         self.write(text, "\n\n".join(f"Revision {r['revision']} — {r['operation']} — {r['reason']}\nBefore: {json.dumps(r['before'], ensure_ascii=False, indent=2)}\nAfter: {json.dumps(r['after'], ensure_ascii=False, indent=2)}" for r in revisions) or "No corrections recorded yet. Earlier v0.1 changes cannot be reconstructed.")
         window.bind("<Escape>", lambda event: window.destroy())
         if not hidden:
