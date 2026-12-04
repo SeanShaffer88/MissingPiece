@@ -55,6 +55,16 @@ jobs:
           $archive = (Get-ChildItem -LiteralPath dist -Filter '*.zip').FullName
           python scripts/release.py verify $archive
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install isolated pinned Windows build tools
+        run: python -m pip install -r requirements-build.txt
+      - name: Build portable Windows x64 executables
+        run: python scripts/release_windows.py build
+      - name: Verify packaged GUI and CLI without Python on PATH
+        shell: pwsh
+        run: |
+          $archive = (Get-ChildItem -LiteralPath dist -Filter '*-windows-x64.zip').FullName
+          python scripts/release_windows.py verify $archive
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: MissingPiece-windows-source

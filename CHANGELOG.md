@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0 — December 4, 2026
+
+- Fixed missed contradictions between dated text claims. Date-window claims now have an explicit type, while v0.1 date fields remain compatible.
+- Added evidence integrity checks, same-byte file repair, and keeping linked evidence as a copy without changing its ID.
+- Added editing for evidence metadata, claims, possibilities and clues, with required correction reasons and ordered before/after history.
+- Added verified local backup ZIPs and restoration into new folders. Previous-save recovery works with corrupt current JSON or a crash lock, preserving the source case.
+- Validated each record, reference and stored path on reads and writes. Failed commits roll back newly created attachments; previous JSON saves are replaced atomically too.
+- Replaced typed evidence IDs with title selection, and prediction syntax with field/answer rows. Added inline form errors, scrolling forms, wrapping toolbars and a resizable details pane.
+- Verified rendered layouts and keyboard selection on a private desktop at normal and larger text scaling. The render check caught and fixed a clipped details pane.
+- Added portable Windows x64 GUI and CLI executables with bundled Python/Tk, third-party notices, manifest hashes and tests with Python removed from PATH. Source releases remain available. Executables are unsigned.
+- Expanded checks for corrections, malformed records, same-byte repair, backup tampering, disk-full/replace failures, abrupt process interruption, and GUI recovery.
+
 ## 0.1.0 — December 3, 2026
 
 - Added a Windows release workflow with a Python 3.11/3.14 test matrix, source ZIPs, per-file manifests, SHA-256 checksums, tests from extracted packages, and download verification before publication.

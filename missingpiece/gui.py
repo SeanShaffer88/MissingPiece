@@ -4,10 +4,11 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from .core import Case, CaseError
+from .widgets import EvidencePicker, Predictions, WrapBar
 
 
 class Form(tk.Toplevel):
-    def __init__(self, parent, title, fields, submit, hidden=False):
+    def __init__(self, parent, title, fields, submit, hidden=False, evidence=(), predictions=()):
         super().__init__(parent)
         self.withdraw()
         self.title(title)
@@ -15,25 +16,62 @@ class Form(tk.Toplevel):
         self.result = None
         self.variables = {}
         self.submit_action = submit
-        body = ttk.Frame(self, padding=20)
-        body.pack(fill="both", expand=True)
+        self.hidden = hidden
+        self.widgets = {}
+        canvas = tk.Canvas(self, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(self, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        body = ttk.Frame(canvas, padding=20)
+        window = canvas.create_window((0, 0), window=body, anchor="nw")
+        body.bind("<Configure>", lambda event: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(window, width=max(event.width, body.winfo_reqwidth())))
+        self.bind("<Next>", lambda event: canvas.yview_scroll(1, "pages"))
+        self.bind("<Prior>", lambda event: canvas.yview_scroll(-1, "pages"))
         for row, (key, label, default, choices) in enumerate(fields):
-            ttk.Label(body, text=label).grid(row=row, column=0, sticky="nw", padx=(0, 15), pady=6)
-            variable = tk.StringVar(self, value=default)
+            ttk.Label(body, text=label, wraplength=220).grid(row=row, column=0, sticky="nw", padx=(0, 15), pady=6)
+            variable = tk.StringVar(self, value=default) if not isinstance(default, dict) else None
+            if key == "sources":
+                entry = variable = EvidencePicker(body, evidence, default)
+            elif key == "attributes":
+                entry = variable = Predictions(body, default, predictions)
+            else:
+                entry = ttk.Combobox(body, textvariable=variable, values=choices, state="normal" if key == "field" else "readonly", width=48) if choices else ttk.Entry(body, textvariable=variable, width=51)
             self.variables[key] = variable
-            entry = ttk.Combobox(body, textvariable=variable, values=choices, state="readonly", width=55) if choices else ttk.Entry(body, textvariable=variable, width=58)
+            self.widgets[key] = entry
             entry.grid(row=row, column=1, sticky="ew", pady=6)
             if key == "source":
                 ttk.Button(body, text="Choose file…", command=lambda v=variable: self.choose(v)).grid(row=row, column=2, padx=6)
-        ttk.Button(body, text="Save", command=self.save).grid(row=len(fields), column=1, sticky="e", pady=(16, 0))
-        self.bind("<Return>", lambda event: self.save())
+            elif key in ("folder", "destination"):
+                ttk.Button(body, text="Browse…", command=lambda v=variable, k=key: self.choose_destination(v, k)).grid(row=row, column=2, padx=6)
+        self.error = ttk.Label(body, text="", foreground="#a21d22", wraplength=500)
+        self.error.grid(row=len(fields), column=0, columnspan=3, sticky="w")
+        ttk.Button(body, text="Save", command=self.save).grid(row=len(fields) + 1, column=1, sticky="e", pady=(16, 0))
+        ttk.Button(body, text="Cancel", command=self.destroy).grid(row=len(fields) + 1, column=0, sticky="w", pady=(16, 0))
+        self.bind("<Control-Return>", lambda event: self.save())
         self.bind("<Escape>", lambda event: self.destroy())
+        self.update_idletasks()
+        self.geometry(f"{min(body.winfo_reqwidth() + 28, self.winfo_screenwidth() - 80)}x{min(body.winfo_reqheight() + 8, self.winfo_screenheight() - 140)}")
         if not hidden:
             self.deiconify()
             self.grab_set()
+            first = next(iter(self.widgets.values()), None)
+            if first:
+                first.focus_set()
 
     def choose(self, variable):
         name = filedialog.askopenfilename(parent=self, title="Choose only the evidence you want to add")
+        if name:
+            variable.set(name)
+
+    def choose_destination(self, variable, key):
+        if "backup" in self.title().casefold() and key == "destination":
+            name = filedialog.asksaveasfilename(parent=self, title="New backup file", defaultextension=".zip", filetypes=[("Case backup", "*.zip")])
+        else:
+            name = filedialog.askdirectory(parent=self, title="Choose parent folder")
+            if name:
+                name = str(Path(name) / ("Recovered case" if key == "destination" else "New case"))
         if name:
             variable.set(name)
 
@@ -41,7 +79,7 @@ class Form(tk.Toplevel):
         try:
             self.result = self.submit_action({k: v.get() for k, v in self.variables.items()})
         except (CaseError, OSError, ValueError) as exc:
-            messagebox.showerror("Could not save", str(exc), parent=self)
+            self.error.configure(text=str(exc))
             return
         self.destroy()
 
@@ -66,7 +104,7 @@ class App(ttk.Frame):
         style.configure("Title.TLabel", font=("Segoe UI", 20, "bold"))
         style.configure("Treeview", rowheight=30, font=("Segoe UI", 10))
         style.configure("Treeview.Heading", font=("Segoe UI", 10, "bold"))
-        top = ttk.Frame(self)
+        top = WrapBar(self)
         top.pack(fill="x")
         ttk.Label(top, text="Missing Piece", style="Title.TLabel").pack(side="left")
         for text, command in [("New case", self.new_case), ("Open case", self.open_case), ("Fictional demo", self.demo), ("Refresh", self.refresh)]:
@@ -74,8 +112,13 @@ class App(ttk.Frame):
         ttk.Label(self, text="Reconstruct an event from evidence you choose. Your case stays in its folder.").pack(anchor="w", pady=(8, 2))
         self.location = ttk.Label(self, text="Create or open a case folder to begin.")
         self.location.pack(anchor="w", pady=(0, 12))
-        self.tabs = ttk.Notebook(self)
-        self.tabs.pack(fill="both", expand=True)
+        recovery = WrapBar(self)
+        recovery.pack(fill="x", pady=(0, 8))
+        for label, command in [("Back up case", self.backup), ("Restore backup", self.restore_backup), ("Recover previous save", self.recover_previous), ("Revision history", self.history)]:
+            ttk.Button(recovery, text=label, command=command).pack(side="left", padx=(0, 8))
+        self.content = ttk.Panedwindow(self, orient="vertical")
+        self.tabs = ttk.Notebook(self.content)
+        self.content.add(self.tabs, weight=3)
         self.trees = {}
         self.pages = {}
         columns = {
@@ -92,10 +135,12 @@ class App(ttk.Frame):
             page = ttk.Frame(self.tabs, padding=10)
             self.pages[name] = page
             self.tabs.add(page, text=name)
-            bar = ttk.Frame(page)
+            bar = WrapBar(page)
             bar.pack(fill="x", pady=(0, 8))
             if name == "Evidence":
                 ttk.Button(bar, text="Add evidence", command=self.add_evidence).pack(side="left")
+                for label, action in [("Check files", self.check_files), ("Repair file", self.repair_file), ("Keep a copy", self.preserve_file)]:
+                    ttk.Button(bar, text=label, command=action).pack(side="left", padx=(6, 0))
             elif name in ("Timeline", "Facts & guesses"):
                 ttk.Button(bar, text="Add claim", command=self.add_fact).pack(side="left")
                 if name == "Facts & guesses":
@@ -106,7 +151,7 @@ class App(ttk.Frame):
                 ttk.Button(bar, text="Change selected state", command=self.set_hypothesis).pack(side="left", padx=8)
             else:
                 ttk.Button(bar, text="Add next clue", command=self.add_clue).pack(side="left")
-            ttk.Label(bar, text="Select a row for its full details below.").pack(side="right")
+            ttk.Button(bar, text="Edit selected", command=lambda n=name: self.edit_selected(n)).pack(side="left", padx=(6, 0))
             area = ttk.Frame(page)
             area.pack(fill="both", expand=True)
             tree = ttk.Treeview(area, columns=[s[0] for s in specs], show="headings", selectmode="browse")
@@ -119,16 +164,19 @@ class App(ttk.Frame):
             scroll.pack(side="right", fill="y")
             tree.bind("<<TreeviewSelect>>", lambda event, n=name: self.details(n))
             self.trees[name] = tree
-        detail_frame = ttk.Frame(self)
-        detail_frame.pack(fill="x", pady=(10, 0))
+        detail_frame = ttk.Frame(self.content)
+        self.content.add(detail_frame, weight=1)
         self.detail = tk.Text(detail_frame, height=9, wrap="word", font=("Segoe UI", 10), padx=12, pady=10, relief="flat")
         detail_scroll = ttk.Scrollbar(detail_frame, orient="vertical", command=self.detail.yview)
         self.detail.configure(yscrollcommand=detail_scroll.set)
-        self.detail.pack(side="left", fill="x", expand=True)
+        self.detail.pack(side="left", fill="both", expand=True)
         detail_scroll.pack(side="right", fill="y")
         self.write(self.detail, "Choose a row to see its source, uncertainty, or ranking explanation. Confirmed means you assessed the claim; the app does not independently verify it.")
         self.status = ttk.Label(self, text="Offline • No accounts • No automatic searching or outreach")
-        self.status.pack(anchor="w", pady=(10, 0))
+        self.status.pack(side="bottom", anchor="w", pady=(10, 0))
+        self.content.pack(fill="both", expand=True)
+        self.content.bind("<Configure>", lambda event: self.content.sashpos(0, int(event.height * .65)))
+        self.bind("<Configure>", lambda event: self.location.configure(wraplength=max(250, event.width - 30)))
         self.refresh()
 
     @staticmethod
@@ -151,7 +199,7 @@ class App(ttk.Frame):
         if folder:
             c = Case(folder)
             try:
-                c.read()
+                c.run(dict(op="report"))
             except (CaseError, OSError) as exc:
                 messagebox.showerror("Could not open case", str(exc), parent=self.root)
                 return
@@ -170,46 +218,140 @@ class App(ttk.Frame):
         if not self.case:
             messagebox.showinfo("Open a case", "Create or open a case folder first.", parent=self.root)
             return
+        try:
+            data = self.case.read()
+        except (CaseError, OSError) as exc:
+            self.status.configure(text=str(exc))
+            return
         def save(v):
             result = self.case.run(convert(v))
             self.refresh()
             if result.get("duplicate_of"):
                 self.status.configure(text=f"Exact duplicate of {result['duplicate_of']}; no second item added.")
             return result
-        return Form(self.root, title, fields, save, hidden=hidden)
+        predictions = sorted({k for h in data["hypotheses"] for k in h["attributes"]} | {"date", "venue"})
+        return Form(self.root, title, fields, save, hidden=hidden, evidence=data["evidence"], predictions=predictions)
+
+    def selected(self, name, collection):
+        if not self.case:
+            return None
+        ids = self.trees[name].selection()
+        if not ids:
+            self.status.configure(text="Select a row first.")
+            return None
+        try:
+            return self.case.find(self.case.read()[collection], ids[0])
+        except (CaseError, OSError) as exc:
+            self.status.configure(text=str(exc))
+            return None
+
+    def edit_selected(self, name, hidden=False):
+        collection = {"Timeline": "facts", "Facts & guesses": "facts", "Evidence": "evidence", "Possibilities": "hypotheses", "Next clues": "clues"}[name]
+        item = self.selected(name, collection)
+        if not item:
+            return
+        op = {"facts": "edit_fact", "evidence": "edit_evidence", "hypotheses": "edit_hypothesis", "clues": "edit_clue"}[collection]
+        specifications = {
+            "facts": [("field", "Question field"), ("kind", "Claim type"), ("value", "Claim"), ("status", "Your assessment"), ("start", "Earliest date (YYYY-MM-DD)"), ("end", "Latest date (YYYY-MM-DD)"), ("sources", "Supporting evidence"), ("notes", "Notes / uncertainty")],
+            "evidence": [("title", "Evidence title"), ("notes", "Notes / provenance")],
+            "hypotheses": [("label", "Possibility label"), ("attributes", "Predicted answers"), ("sources", "Supporting evidence")],
+            "clues": [("question", "What could you check?"), ("field", "Prediction field"), ("explanation", "Why this clue?"), ("sources", "Supporting evidence")]
+        }
+        if collection == "evidence" and item["mode"] == "note":
+            specifications["evidence"].append(("source", "Reference (not read)"))
+        choices = dict(kind=["text", "date"], status=["guess", "confirmed"])
+        fields = [field(k, label, item.get(k, "date" if k == "kind" and item.get("field", "").casefold() == "date" else "text"), choices.get(k)) for k, label in specifications[collection]]
+        fields.append(field("reason", "Reason for correction"))
+        return self.form("Edit selected record", fields, lambda v: dict(op=op, id=item["id"], reason=v.pop("reason"), changes=v), hidden)
+
+    def check_files(self):
+        if not self.case:
+            return
+        try:
+            checks = self.case.run(dict(op="check_evidence"))
+            self.write(self.detail, "EVIDENCE INTEGRITY — explicitly checked now\n" + "\n".join(f"{r['title']} ({r['id']}): {r['status']}" for r in checks) + "\nChanged bytes must be added as new evidence. Repair accepts only the original recorded bytes.")
+            self.status.configure(text=f"Checked {len(checks)} evidence records; notes were not read.")
+        except (CaseError, OSError) as exc:
+            self.status.configure(text=str(exc))
+
+    def repair_file(self, hidden=False):
+        item = self.selected("Evidence", "evidence")
+        if item:
+            return self.form("Repair file reference", [field("source", "Replacement file with the same bytes"), field("reason", "Reason for repair")], lambda v: dict(op="repair_evidence", id=item["id"], **v), hidden)
+
+    def preserve_file(self, hidden=False):
+        item = self.selected("Evidence", "evidence")
+        if item:
+            return self.form("Keep linked evidence as a copy", [field("reason", "Reason for keeping a copy")], lambda v: dict(op="preserve_evidence", id=item["id"], **v), hidden)
+
+    def backup(self, hidden=False):
+        return self.form("Create verified backup", [field("destination", "New backup ZIP filename")], lambda v: dict(op="backup", **v), hidden)
+
+    def restore_backup(self, hidden=False):
+        def restore(v):
+            result = Case(Path.cwd()).run(dict(op="restore_backup", **v))
+            self.case = Case(result["destination"])
+            self.refresh()
+            return result
+        return Form(self.root, "Restore into a new case folder", [field("source", "Backup ZIP"), field("destination", "New case folder")], restore, hidden)
+
+    def recover_previous(self, hidden=False):
+        def recover(v):
+            result = self.case.run(dict(op="recover_previous", **v))
+            self.case = Case(result["destination"])
+            self.refresh()
+            return result
+        if self.case:
+            return Form(self.root, "Recover previous save into a new folder", [field("destination", "New recovery folder")], recover, hidden)
+
+    def history(self, hidden=False):
+        if not self.case:
+            return
+        try:
+            revisions = self.case.run(dict(op="history"))
+        except (CaseError, OSError) as exc:
+            self.status.configure(text=str(exc))
+            return
+        window = tk.Toplevel(self.root)
+        window.withdraw()
+        window.title("Revision history — original and corrected values")
+        window.geometry("850x600")
+        text = tk.Text(window, wrap="word", padx=15, pady=15)
+        scroll = ttk.Scrollbar(window, command=text.yview)
+        text.configure(yscrollcommand=scroll.set)
+        text.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
+        self.write(text, "\n\n".join(f"Revision {r['revision']} — {r['operation']} — {r['reason']}\nBefore: {json.dumps(r['before'], ensure_ascii=False, indent=2)}\nAfter: {json.dumps(r['after'], ensure_ascii=False, indent=2)}" for r in revisions) or "No corrections recorded yet. Earlier v0.1 changes cannot be reconstructed.")
+        window.bind("<Escape>", lambda event: window.destroy())
+        if not hidden:
+            window.deiconify()
+        return window
 
     @staticmethod
     def sources(text):
+        if isinstance(text, list):
+            return text
         return [x.strip() for x in text.split(",") if x.strip()]
 
     def add_evidence(self, hidden=False):
         return self.form("Add chosen evidence", [field("title", "Evidence title"), field("mode", "Storage", "note", ["note", "link", "copy"]), field("source", "File path or reference (note = not read)"), field("notes", "Notes / provenance")], lambda v: dict(op="add_evidence", **v), hidden)
 
     def add_fact(self, hidden=False):
-        return self.form("Add a claim", [field("field", "Field (e.g. date or venue)"), field("value", "Claim"), field("status", "Your assessment", "guess", ["guess", "confirmed"]), field("start", "Earliest date (YYYY-MM-DD; optional)"), field("end", "Latest date (same for exact date)"), field("sources", "Evidence IDs, separated by commas"), field("notes", "Reason / uncertainty")], lambda v: dict(op="add_fact", **{**v, "sources": self.sources(v["sources"])}), hidden)
+        return self.form("Add a claim", [field("field", "Question field", "venue", ["venue", "date"]), field("kind", "Claim type", "text", ["text", "date"]), field("value", "Claim"), field("status", "Your assessment", "guess", ["guess", "confirmed"]), field("start", "Earliest date (YYYY-MM-DD; optional)"), field("end", "Latest date (same for exact date)"), field("sources", "Supporting evidence"), field("notes", "Reason / uncertainty")], lambda v: dict(op="add_fact", **{**v, "sources": self.sources(v["sources"])}), hidden)
 
     def add_hypothesis(self, hidden=False):
         def convert(v):
-            attrs = {}
-            for line in v["attributes"].split(";"):
-                if "=" not in line:
-                    raise CaseError("Use field=value pairs separated by semicolons")
-                k, value = line.split("=", 1)
-                attrs[k.strip()] = value.strip()
-            return dict(op="add_hypothesis", label=v["label"], attributes=attrs, sources=self.sources(v["sources"]))
-        return self.form("Add a possibility", [field("label", "Possibility label"), field("attributes", "Known predictions (field=value; field=value)", "date=2001-10-12; venue=School gym"), field("sources", "Evidence IDs, separated by commas")], convert, hidden)
+            return dict(op="add_hypothesis", label=v["label"], attributes=v["attributes"], sources=self.sources(v["sources"]))
+        return self.form("Add a possibility", [field("label", "Possibility label"), field("attributes", "Predictions", {"date": "2001-10-12", "venue": "School gym"}), field("sources", "Supporting evidence")], convert, hidden)
 
     def add_clue(self, hidden=False):
-        return self.form("Add a next clue", [field("question", "What could you check?"), field("field", "Which prediction field would it answer?"), field("explanation", "Why this clue?"), field("sources", "Evidence IDs that point to this clue")], lambda v: dict(op="add_clue", **{**v, "sources": self.sources(v["sources"])}), hidden)
+        predictions = sorted({k for h in self.report["hypotheses"] for k in h["attributes"]}) if self.report else ["date", "venue"]
+        return self.form("Add a next clue", [field("question", "What could you check?"), field("field", "Prediction field to answer", "", predictions or ["date", "venue"]), field("explanation", "Why this clue?"), field("sources", "Evidence pointing to this clue")], lambda v: dict(op="add_clue", **{**v, "sources": self.sources(v["sources"])}), hidden)
 
     def set_fact(self, status):
         selected = self.trees["Facts & guesses"].selection()
         if selected:
-            try:
-                self.case.run(dict(op="set_fact_status", id=selected[0], status=status))
-                self.refresh()
-            except (CaseError, OSError) as exc:
-                messagebox.showerror("Could not change assessment", str(exc), parent=self.root)
+            self.form("Change assessment", [field("reason", "Reason for this assessment")], lambda v: dict(op="set_fact_status", id=selected[0], status=status, **v))
 
     def set_hypothesis(self):
         selected = self.trees["Possibilities"].selection()
@@ -223,6 +365,11 @@ class App(ttk.Frame):
         try:
             r = self.case.run(dict(op="report"))
         except (CaseError, OSError) as exc:
+            self.report = None
+            for tree in self.trees.values():
+                tree.delete(*tree.get_children())
+            self.write(self.overview, "This case could not be loaded. Original files have been preserved. Open a valid case, restore a backup, or recover the previous save into a new folder.")
+            self.write(self.detail, str(exc))
             self.status.configure(text=str(exc))
             return
         self.report = r

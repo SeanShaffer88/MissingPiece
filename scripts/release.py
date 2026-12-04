@@ -29,10 +29,11 @@ def sha(data):
 
 def files():
     tracked = git("ls-tree", "-r", "--name-only", "HEAD").decode().splitlines()
-    names = {"README.md", "LICENSE", "CHANGELOG.md", "VERIFICATION.md", "Start Missing Piece.cmd"}
+    names = {"README.md", "LICENSE", "CHANGELOG.md", "VERIFICATION.md", "Start Missing Piece.cmd", "requirements-build.txt"}
     names.update(p for p in tracked if (p.startswith("missingpiece/") or p.startswith("tests/")) and p.endswith(".py"))
     names.update(p for p in tracked if p.startswith("scripts/") and p.endswith(".py"))
     names.update(p for p in tracked if p.startswith("docs/releases/") and p.endswith(".md"))
+    names.update(p for p in tracked if p.startswith("packaging/") and p.endswith((".py", ".spec")))
     return {p: git("show", f"HEAD:{p}") for p in sorted(names)}
 
 
@@ -109,6 +110,9 @@ def publish():
     if probe.returncode == 0:
         raise ValueError("Release already exists; inspect it rather than overwrite assets")
     assets = [str(DIST / f"MissingPiece-{version()}-windows-source.zip"), str(DIST / "SHA256SUMS.txt")]
+    windows = DIST / f"MissingPiece-{version()}-windows-x64.zip"
+    if windows.exists():
+        assets.append(str(windows))
     notes = ROOT / "docs" / "releases" / f"{tag}.md"
     # Draft first: a failed upload leaves a reviewable draft, never a partial public release.
     subprocess.run(["gh", "release", "create", tag, *assets, "--verify-tag", "--draft", "--title", f"Missing Piece {tag}", "--notes-file", str(notes)], check=True)

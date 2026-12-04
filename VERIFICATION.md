@@ -1,4 +1,18 @@
-# Delivery verification — December 3, 2026
+# Verification
+
+## v0.2.0 — December 4, 2026
+
+The expanded local suite passes **34 tests**, covering CLI and native form callbacks. New checks cover overlapping dated venue contradictions, explicit date types, editing all record kinds, full before/after snapshots, required correction reasons, integrity states, same-byte repair, preserving links as copies, backup/restore equality, malicious paths and checksums, invalid record preservation, injected disk-full/write/replace failures, and an abruptly terminated writer. Crash recovery succeeds into a new folder while preserving the corrupt or locked source case.
+
+`scripts/check_windows_ui.py` created a private Windows desktop and rendered fictional cases at Tk scaling 1.333333 and 2.0 (100% and 150% text scaling), at 1140x780 and 820x680. Screenshots exposed and verified the fix for a details pane squeezed offscreen. Keyboard Space selection and Tab traversal were exercised on the private desktop. This did not switch the active desktop, send shared keyboard/mouse input, or operate other applications. Optional Pillow was already installed and is used only for developer screenshot encoding.
+
+The updated release workflow tests Python 3.11 and 3.14, checks all files in extracted source packages, and builds portable x64 executables from pinned project build tools. `scripts/release_windows.py verify` checks the PE architecture and manifest, runs the actual bundled CLI through demo, report, correction/history, integrity and backup/recovery, and runs the actual windowed executable's hidden form check on a private desktop. The subprocess PATH excludes Python and its Python environment variables are removed. Release publication downloads assets and compares their exact bytes before making the draft public.
+
+Remaining limits: manual mouse interaction, screen-reader interoperability, every DPI/Windows configuration, real hardware power-loss behavior, code signing and installer lifecycle were not verified. The program has no installer, encryption, automatic collection or outreach. Revision history is local and editable by someone who can edit case files; it is not a forensic authentication mechanism. Bundles include Python/Tcl/Tk/PyInstaller notices and are unsigned. No real private case files were used.
+
+Reproduce checks with `python -m unittest discover -s tests -v`; see README for source/binary verification commands. Render artifacts, build environments, local case fixtures and logs remain under ignored project paths.
+
+## Historical v0.1 delivery — December 3, 2026
 
 Project: [SeanShaffer88/MissingPiece](https://github.com/SeanShaffer88/MissingPiece).
 
