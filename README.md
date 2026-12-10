@@ -1,5 +1,14 @@
 # Missing Piece
 
+Keep a timeline of evidence, separate facts from guesses, and decide what to check next.
+
+Choose the Windows x64 app ZIP for everyday use, or the source ZIP if you want to develop it.
+
+[Downloads](https://github.com/SeanShaffer88/MissingPiece/releases)
+
+<details>
+<summary>Full guide and reference</summary>
+
 A local Windows notebook for reconstructing an old event from evidence you choose to add. Keep a sourced timeline, distinguish confirmed claims from guesses, review contradictions, and decide which clue would narrow your possibilities most.
 
 Missing Piece runs offline with no accounts, uploads, automatic investigation, or outreach. Version 0.2 uses Python's standard library and native Tk widgets, with the same core workflows available through a deterministic JSON CLI.
@@ -138,3 +147,5 @@ For maintainers: update `missingpiece/__init__.py`, the changelog and `docs/rele
 To build source from a clean commit: `python scripts/release.py build`, then `python scripts/release.py verify dist/MissingPiece-0.2.0-windows-source.zip`. For executables use an isolated Windows x64 Python 3.14 environment, install `requirements-build.txt`, then run `python scripts/release_windows.py build` and `python scripts/release_windows.py verify dist/MissingPiece-0.2.0-windows-x64.zip`. `dist`, `build` and `.build-env` are ignored. Use a fresh disposable checkout for repeat builds. Packaging excludes cases and local interpreter overrides.
 
 Optional developer UI render check: `python scripts/check_windows_ui.py` uses installed Pillow to encode screenshots and renders fictional cases on a separate Windows desktop, without switching to it or touching shared foreground windows. This checks 100%/150% text scaling, compact layout and keyboard selection/traversal. Pillow is not required or bundled by the app. Screen-reader behavior still needs human verification.
+
+</details>
