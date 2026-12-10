@@ -2,12 +2,24 @@
 
 Keep a timeline of evidence, separate facts from guesses, and decide what to check next.
 
+**On this page:** [Start here](#start-here) · [Screenshots](#screenshots) · [Guide](#help-and-reference) · [Changelog](CHANGELOG.md)
+
+## Start here
+
 Choose the Windows x64 app ZIP for everyday use, or the source ZIP if you want to develop it.
 
 [Downloads](https://github.com/SeanShaffer88/MissingPiece/releases)
 
+## Screenshots
+
+![Missing Piece with its Overview, Timeline, and Evidence tabs](docs/screenshots/missing-piece-0.2.0-start.png)
+
+Captured from Missing Piece 0.2.0 on Windows. No personal case is open.
+
+## Help and reference
+
 <details>
-<summary>Full guide and reference</summary>
+<summary>Usage and troubleshooting</summary>
 
 A local Windows notebook for reconstructing an old event from evidence you choose to add. Keep a sourced timeline, distinguish confirmed claims from guesses, review contradictions, and decide which clue would narrow your possibilities most.
 
@@ -122,6 +134,21 @@ Case data is ordinary local JSON and attachments, not encrypted. Choose a local 
 
 Writes use a case-folder lock and atomic JSON replacement. A crashed process may leave `.missingpiece.lock`; restore to a new folder or remove the lock only after verifying no writer is running. Attachments are copied and hashed before being registered. There is no delete, attachment preview, OCR, automatic extraction, arbitrary case-format import, installer, or encryption. Correction history is stored inside the case; the previous save is a separate recovery aid.
 
+## Release workflow
+
+`.github/workflows/release.yml` tests Windows on Python 3.11 and 3.14 for pushes to main, pull requests, tags, and manual runs. It tests an extracted source ZIP, builds a portable x64 GUI/CLI using the pinned tools in `requirements-build.txt`, checks executable architecture and hashes, and exercises the bundled app with Python removed from its process PATH. The bundled GUI smoke check runs on a private desktop. Every run retains both ZIPs and SHA-256 checksums as Actions artifacts. Only a pushed version tag publishes a GitHub release; manual runs validate without publishing.
+
+For maintainers: update `missingpiece/__init__.py`, the changelog and `docs/releases/vX.Y.Z.md`; commit and push main; wait for checks; then push an annotated `vX.Y.Z` tag at that commit. A tag/version mismatch fails. The workflow creates a draft with assets, downloads and compares them, and only then publishes it. Existing releases are never overwritten by a rerun; inspect and reconcile a failed draft before taking further action.
+
+To build source from a clean commit: `python scripts/release.py build`, then `python scripts/release.py verify dist/MissingPiece-0.2.0-windows-source.zip`. For executables use an isolated Windows x64 Python 3.14 environment, install `requirements-build.txt`, then run `python scripts/release_windows.py build` and `python scripts/release_windows.py verify dist/MissingPiece-0.2.0-windows-x64.zip`. `dist`, `build` and `.build-env` are ignored. Use a fresh disposable checkout for repeat builds. Packaging excludes cases and local interpreter overrides.
+
+Optional developer UI render check: `python scripts/check_windows_ui.py` uses installed Pillow to encode screenshots and renders fictional cases on a separate Windows desktop, without switching to it or touching shared foreground windows. This checks 100%/150% text scaling, compact layout and keyboard selection/traversal. Pillow is not required or bundled by the app. Screen-reader behavior still needs human verification.
+
+</details>
+
+<details>
+<summary>Build, tests and automation</summary>
+
 ## Verification
 
 ```powershell
@@ -137,15 +164,5 @@ See `VERIFICATION.md` for this delivery's results and limits.
 `missingpiece/core.py` contains persistence, validation, contradiction checks, and ranking. `missingpiece/gui.py` provides the native interface; `missingpiece/__main__.py` exposes the GUI and JSON CLI. `missingpiece/demo.py` creates the fictional example through public case operations. Tests live in `tests/test_entrypoints.py`.
 
 See the [plain-English changelog](CHANGELOG.md). Licensed under the [MIT License](LICENSE).
-
-## Release workflow
-
-`.github/workflows/release.yml` tests Windows on Python 3.11 and 3.14 for pushes to main, pull requests, tags, and manual runs. It tests an extracted source ZIP, builds a portable x64 GUI/CLI using the pinned tools in `requirements-build.txt`, checks executable architecture and hashes, and exercises the bundled app with Python removed from its process PATH. The bundled GUI smoke check runs on a private desktop. Every run retains both ZIPs and SHA-256 checksums as Actions artifacts. Only a pushed version tag publishes a GitHub release; manual runs validate without publishing.
-
-For maintainers: update `missingpiece/__init__.py`, the changelog and `docs/releases/vX.Y.Z.md`; commit and push main; wait for checks; then push an annotated `vX.Y.Z` tag at that commit. A tag/version mismatch fails. The workflow creates a draft with assets, downloads and compares them, and only then publishes it. Existing releases are never overwritten by a rerun; inspect and reconcile a failed draft before taking further action.
-
-To build source from a clean commit: `python scripts/release.py build`, then `python scripts/release.py verify dist/MissingPiece-0.2.0-windows-source.zip`. For executables use an isolated Windows x64 Python 3.14 environment, install `requirements-build.txt`, then run `python scripts/release_windows.py build` and `python scripts/release_windows.py verify dist/MissingPiece-0.2.0-windows-x64.zip`. `dist`, `build` and `.build-env` are ignored. Use a fresh disposable checkout for repeat builds. Packaging excludes cases and local interpreter overrides.
-
-Optional developer UI render check: `python scripts/check_windows_ui.py` uses installed Pillow to encode screenshots and renders fictional cases on a separate Windows desktop, without switching to it or touching shared foreground windows. This checks 100%/150% text scaling, compact layout and keyboard selection/traversal. Pillow is not required or bundled by the app. Screen-reader behavior still needs human verification.
 
 </details>
